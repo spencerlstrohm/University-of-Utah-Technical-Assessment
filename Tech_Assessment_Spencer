@@ -1,0 +1,126 @@
+The response will consist of each question, followed by the sql querry used to get an answer, followed by the result in the provided data set. SQL syntax is for aurora/redshift.
+
+1) How Many Dogs Were Successfully Screened? (Screened defined as having a valid date in form_completion_date)
+
+SELECT COUNT (form_completion_date) AS successful_screenings
+FROM DataWarehouseAnalyst_Dataset.screening_form;
+
+this will return a result of 12, because it counts all rows with a non-null value in the form_conpletion_date column. We have 12 successful screenings recorded.
+
+2) How Many Dogs Are Eligible? (Eligible defined as having a value of 1 for all elig_question columns and having any value for the inelig_question columns aside from 1 (must not be missing))
+a. If missing values could be considered for the ineligibility questions how would you rewrite this query?
+
+SELECT COUNT(*) AS eligible_count
+FROM DataWarehouseAnalyst_Dataset.screening_form
+WHERE elig_question_1 = 1
+  AND elig_question_2 = 1
+  AND elig_question_3 = 1
+  AND inelig_question_1 IS NOT NULL 
+  AND inelig_question_1 != 1
+  AND inelig_question_2 IS NOT NULL
+  AND inelig_question_2 != 1;
+
+-- if we want to include null nales for the inelig fields, use the following instead.
+
+/* 
+SELECT COUNT(*) AS eligible_count
+FROM DataWarehouseAnalyst_Dataset.screening_form
+WHERE elig_question_1 = 1
+  AND elig_question_2 = 1
+  AND elig_question_3 = 1
+  AND (inelig_question_1 != 1 OR inelig_question_1 IS NULL)
+  AND (inelig_question_2 != 1 OR inelig_question_2 IS NULL);
+*/
+
+the first query will return an eligible count of 4, and the second will return a count of 7.
+
+3) How Many Dogs Are Ready To Be Enrolled In The Study? (Ready To Be Enrolled being defined as being Eligible and not having a value of 1 or 2 under withdrawal_status)
+
+-- assuming the first definition from question 2 (include all responses to ineligible questions except 1, but not no response)
+
+SELECT COUNT(sf.id) AS ready_to_enroll
+FROM DataWarehouseAnalyst_Dataset.screening_form sf
+LEFT JOIN DataWarehouseAnalyst_Dataset.request_to_withdraw_form w 
+  ON w.id = sf.id
+WHERE sf.elig_question_1 = 1
+  AND sf.elig_question_2 = 1
+  AND sf.elig_question_3 = 1
+  AND sf.inelig_question_1 IS NOT NULL 
+  AND sf.inelig_question_1 != 1
+  AND sf.inelig_question_2 IS NOT NULL
+  AND sf.inelig_question_2 != 1
+  AND (
+        w.withdrawal_status IS NULL
+        OR w.withdrawal_status NOT IN (1, 2)
+      );
+
+This query will return a count of 4 dogs ready to enroll (or 7 still with other eligibility criteria)
+
+4) How Many Dogs Were Withdrawn From the Study? (Withdrawn being defined as having a value of 1 or 2 under withdrawal_status)
+
+SELECT COUNT (*) AS withdrawn
+FROM DataWarehouseAnalyst_Dataset.request_to_withdraw_form
+WHERE (
+        w.withdrawal_status IS NULL
+        OR w.withdrawal_status NOT IN (1, 2)
+      );
+
+This query will return a count of 2 for dogs ready to withdraw.
+
+5) How many screened dogs are over the age of 5?
+
+SELECT COUNT(*) AS five_plus_age_dogs
+FROM DataWarehouseAnalyst_Dataset.screening_form sf
+INNER JOIN DataWarehouseAnalyst_Dataset.participant_info p
+  ON p.id = sf.id
+WHERE p.date_of_birth <= CURRENT_DATE - INTERVAL '5 years'
+AND sf.form_completion_date IS NOT NULL;
+
+This will return a count of 6 screened dogs with an age of at least five years.  
+If this is not the case, I can just remove the last clause and the result would be 8 dogs.
+
+6) Write a query that designates the order in which those ready to enroll should be contacted (Those with the oldest form_completion_dates should be contacted first)
+
+SELECT
+    ROW_NUMBER() OVER (ORDER BY sf.form_completion_date ASC) AS order_to_contact,
+    p.name,
+    sf.form_completion_date
+FROM DataWarehouseAnalyst_Dataset.screening_form sf
+JOIN DataWarehouseAnalyst_Dataset.participant_info p
+    ON sf.id = p.id
+LEFT JOIN DataWarehouseAnalyst_Dataset.request_to_withdraw_form w
+    ON w.id = sf.id
+WHERE sf.form_completion_date IS NOT NULL
+  AND sf.elig_question_1 = 1
+  AND sf.elig_question_2 = 1
+  AND sf.elig_question_3 = 1
+  AND sf.inelig_question_1 IS NOT NULL
+  AND sf.inelig_question_1 <> 1
+  AND sf.inelig_question_2 IS NOT NULL
+  AND sf.inelig_question_2 <> 1
+  AND (
+        w.withdrawal_status IS NULL
+        OR w.withdrawal_status NOT IN (1, 2)
+      )
+ORDER BY order_to_contact;
+
+This will return a full result ordering the dogs, starting with the oldest form completion as described. 
+This will also disclude any without a null completion date. 
+The first row will will look like: 1 : Bear : 10/8/2025
+
+Tableau section:
+
+public report linked here:
+https://public.tableau.com/views/DataWarehouseAnalystTechnicalAssessmentDOc/EnrollmentStatus?:language=en-US&:sid=&:redirect=auth&:display_count=n&:origin=viz_share_link
+
+first section contains the re-creation of the provided graphic for questions 1 & 2. The 2nd tab contains an additional worksheet I created. With this small sample size, there is not much to glean, but I
+believe it could be quite important to know the relationship between age and viability to be enrolled with a larger sample. This is especially important due to the nature of the study being on influenza,
+which age is a significant facor in the outcomes of.
+
+Finally,
+
+4) Are there any other data points you would recommend that the study track? If so, why?
+
+With limited resources and time, I do believe the trial already has the key factors included, but if they had resources to track more, the first 2 I would include would be sex, and owner status of the dogs.
+These both return as key rick factors for animals and may have significant relationship to outcomes. To specify on owner status I would like to see a field that tracks, buisiness owner, kennel, private owner
+(single dog), or private owner (multiple dog). An expert may have a better feel of what exactly needs to be tracked on that end.
