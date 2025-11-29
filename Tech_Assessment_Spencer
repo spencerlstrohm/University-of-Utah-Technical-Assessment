@@ -1,4 +1,4 @@
-The response will consist of each question, followed by the sql querry used to get an answer, followed by the result in the provided data set. SQL syntax is for aurora/redshift.
+The response will consist of each question, followed by the sql query used to get an answer, followed by the result in the provided data set. SQL syntax is for aurora/redshift.
 
 1) How Many Dogs Were Successfully Screened? (Screened defined as having a valid date in form_completion_date)
 
@@ -20,7 +20,7 @@ WHERE elig_question_1 = 1
   AND inelig_question_2 IS NOT NULL
   AND inelig_question_2 != 1;
 
--- if we want to include null nales for the inelig fields, use the following instead.
+-- if we want to include null names for the inelig fields, use the following instead.
 
 /* 
 SELECT COUNT(*) AS eligible_count
@@ -32,7 +32,7 @@ WHERE elig_question_1 = 1
   AND (inelig_question_2 != 1 OR inelig_question_2 IS NULL);
 */
 
-the first query will return an eligible count of 4, and the second will return a count of 7.
+The first query will return an eligible count of 4, and the second will return a count of 7.
 
 3) How Many Dogs Are Ready To Be Enrolled In The Study? (Ready To Be Enrolled being defined as being Eligible and not having a value of 1 or 2 under withdrawal_status)
 
@@ -95,9 +95,9 @@ WHERE sf.form_completion_date IS NOT NULL
   AND sf.elig_question_2 = 1
   AND sf.elig_question_3 = 1
   AND sf.inelig_question_1 IS NOT NULL
-  AND sf.inelig_question_1 <> 1
+  AND sf.inelig_question_1 != 1
   AND sf.inelig_question_2 IS NOT NULL
-  AND sf.inelig_question_2 <> 1
+  AND sf.inelig_question_2 != 1
   AND (
         w.withdrawal_status IS NULL
         OR w.withdrawal_status NOT IN (1, 2)
@@ -105,7 +105,7 @@ WHERE sf.form_completion_date IS NOT NULL
 ORDER BY order_to_contact;
 
 This will return a full result ordering the dogs, starting with the oldest form completion as described. 
-This will also disclude any without a null completion date. 
+This will also exclude any without a null completion date. 
 The first row will will look like: 1 : Bear : 10/8/2025
 
 Tableau section:
@@ -113,14 +113,14 @@ Tableau section:
 public report linked here:
 https://public.tableau.com/views/DataWarehouseAnalystTechnicalAssessmentDOc/EnrollmentStatus?:language=en-US&:sid=&:redirect=auth&:display_count=n&:origin=viz_share_link
 
-first section contains the re-creation of the provided graphic for questions 1 & 2. The 2nd tab contains an additional worksheet I created. With this small sample size, there is not much to glean, but I
+The first section contains the re-creation of the provided graphic for questions 1 & 2. The 2nd tab contains an additional worksheet I created. With this small sample size, there is not much to glean, but I
 believe it could be quite important to know the relationship between age and viability to be enrolled with a larger sample. This is especially important due to the nature of the study being on influenza,
-which age is a significant facor in the outcomes of.
+which age is a significant factor in the outcomes of.
 
 Finally,
 
 4) Are there any other data points you would recommend that the study track? If so, why?
 
 With limited resources and time, I do believe the trial already has the key factors included, but if they had resources to track more, the first 2 I would include would be sex, and owner status of the dogs.
-These both return as key rick factors for animals and may have significant relationship to outcomes. To specify on owner status I would like to see a field that tracks, buisiness owner, kennel, private owner
+These both return as key risk factors for animals and may have significant relationships to outcomes. To specify on owner status I would like to see a field that tracks, business owner, kennel, private owner
 (single dog), or private owner (multiple dog). An expert may have a better feel of what exactly needs to be tracked on that end.
